@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Goods Store</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f6f4;--card:#fff;--text:#16261f;--muted:#5a6b63;--brand:#0f6b52;--on:#fff;--line:#d5dfda}
+@media (prefers-color-scheme:dark){:root{--bg:#101a16;--card:#18251f;--text:#e8f1ec;--muted:#9db0a6;--brand:#5fd0ac;--on:#06241a;--line:#2b3b33}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+header{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:14px 5%;background:var(--card);border-bottom:1px solid var(--line)}
+button,input,select{font:inherit;border-radius:8px;border:1px solid var(--line);padding:9px 14px;background:var(--card);color:var(--text)}
+button{cursor:pointer}
+.primary{background:var(--brand);color:var(--on);border-color:var(--brand);font-weight:600}
+.hero{padding:48px 5% 24px}
+.hero h1{font-size:clamp(2rem,6vw,3.5rem);line-height:1.1;margin-bottom:8px}
+.hero p{color:var(--muted)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;padding:0 5% 20px}
+.filters input{flex:1;min-width:200px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;padding:0 5% 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.pic{font-size:72px;text-align:center;padding:20px 0;background:var(--bg);border-radius:8px}
+.card small{color:var(--muted)}
+.price{font-size:1.25rem;font-weight:700}
+aside{position:fixed;top:0;right:0;height:100%;width:min(360px,100%);background:var(--card);border-left:1px solid var(--line);padding:20px;z-index:3;display:flex;flex-direction:column;gap:14px;transform:translateX(100%);visibility:hidden;transition:.25s}
+aside.open{transform:none;visibility:visible}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#items{flex:1;overflow-y:auto}
+#items .row{padding:12px 0;border-bottom:1px solid var(--line)}
+#items button{padding:2px 10px}
+footer{text-align:center;padding:20px;color:var(--muted);border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <strong>Daily Goods</strong>
+  <button id="openCart">Cart (<span id="count">0</span>)</button>
+</header>
+
+<section class="hero">
+  <h1>Useful things for everyday life</h1>
+  <p>Electronics, fashion and home essentials in one place.</p>
+</section>
+
+<div class="filters">
+  <input id="search" type="search" placeholder="Search products" aria-label="Search products">
+  <select id="category" aria-label="Category">
+    <option>All</option><option>Electronics</option><option>Fashion</option><option>Home</option>
+  </select>
+</div>
+
+<main class="grid" id="grid"></main>
+
+<aside id="cart" aria-label="Shopping cart">
+  <div class="row"><h2>Your cart</h2><button id="closeCart">Close</button></div>
+  <div id="items"></div>
+  <div class="row price"><span>Total</span><span id="total">₹0</span></div>
+  <button class="primary" id="checkout">Place order</button>
+  <p id="msg" role="status"></p>
+</aside>
+
+<footer>© 2026 Daily Goods. Demo store.</footer>
+
+<script>
+const products = [
+  {id:1,name:"Wireless Headphones",cat:"Electronics",price:2499,icon:"🎧"},
+  {id:2,name:"Smart Watch",cat:"Electronics",price:3999,icon:"⌚"},
+  {id:3,name:"Mechanical Keyboard",cat:"Electronics",price:3299,icon:"⌨️"},
+  {id:4,name:"Running Shoes",cat:"Fashion",price:1899,icon:"👟"},
+  {id:5,name:"Cotton T-Shirt",cat:"Fashion",price:499,icon:"👕"},
+  {id:6,name:"Backpack",cat:"Fashion",price:1299,icon:"🎒"},
+  {id:7,name:"Coffee Mug",cat:"Home",price:299,icon:"☕"},
+  {id:8,name:"Desk Lamp",cat:"Home",price:899,icon:"💡"}
+];
+const cart = {}; // { productId: quantity }
+const $ = id => document.getElementById(id);
+const rupees = n => "₹" + n.toLocaleString("en-IN");
+
+function showProducts(){
+  const q = $("search").value.trim().toLowerCase();
+  const c = $("category").value;
+  const list = products.filter(p => (c === "All" || p.cat === c) && p.name.toLowerCase().includes(q));
+  $("grid").innerHTML = list.map(p => `
+    <article class="card">
+      <div class="pic" aria-hidden="true">${p.icon}</div>
+      <h3>${p.name}</h3>
+      <small>${p.cat}</small>
+      <span class="price">${rupees(p.price)}</span>
+      <button class="primary" data-add="${p.id}">Add to cart</button>
+    </article>`).join("") || "<p>No products found. Try another search or category.</p>";
+}
+
+function showCart(){
+  let total = 0, count = 0;
+  $("items").innerHTML = Object.entries(cart).map(([id, qty]) => {
+    const p = products.find(x => x.id == id);
+    total += p.price * qty;
+    count += qty;
+    return `<div class="row">
+      <span>${p.icon} ${p.name}<br><small>${rupees(p.price * qty)}</small></span>
+      <span class="row">
+        <button data-change="-1" data-id="${id}" aria-label="Remove one">−</button>${qty}
+        <button data-change="1" data-id="${id}" aria-label="Add one">+</button>
+      </span>
+    </div>`;
+  }).join("") || "<p>Your cart is empty. Add a product to begin.</p>";
+  $("total").textContent = rupees(total);
+  $("count").textContent = count;
+  $("checkout").disabled = count === 0;
+}
+
+function changeQty(id, step){
+  cart[id] = (cart[id] || 0) + step;
+  if (cart[id] <= 0) delete cart[id];
+  $("msg").textContent = "";
+  showCart();
+}
+
+$("search").addEventListener("input", showProducts);
+$("category").addEventListener("change", showProducts);
+$("grid").addEventListener("click", e => {
+  const id = e.target.dataset.add;
+  if (id) changeQty(id, 1);
+});
+$("items").addEventListener("click", e => {
+  const {id, change} = e.target.dataset;
+  if (id) changeQty(id, Number(change));
+});
+$("openCart").onclick = () => $("cart").classList.add("open");
+$("closeCart").onclick = () => $("cart").classList.remove("open");
+$("checkout").onclick = () => {
+  Object.keys(cart).forEach(k => delete cart[k]);
+  showCart();
+  $("msg").textContent = "Order placed. This is a demo, so no payment was taken.";
+};
+
+showProducts();
+showCart();
+</script>
+</body>
+</html>
